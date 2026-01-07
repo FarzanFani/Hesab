@@ -71,7 +71,8 @@ const createTableHtml = (
   total_price: number,
   persian_price: string,
   brandImageUri?: string
-) => `
+) =>
+  `
 <!DOCTYPE html>
 <html dir="rtl" lang="fa">
   <head>
@@ -199,15 +200,16 @@ const createTableHtml = (
 
             let count = 0;
             let unit = 0;
+            let scale = "";
             if (item.count) {
               count = Number(item.count) || 0;
             } else {
               count = Number(item.time) || 0;
-            }
-            if (item.base_price) {
-              unit = Number(item.base_price.replace(/_/g, "")) || 0;
-            } else {
-              unit = Number(item.time_scale_price.replace(/_/g, "")) || 0;
+              if (item.time_scale === "day") {
+                scale = "روز";
+              } else {
+                scale = "ساعت";
+              }
             }
             const lineTotal = count * unit;
 
@@ -215,7 +217,7 @@ const createTableHtml = (
               <tr>
                 <td style="${tdStyle}">${toPersian(index + 1)}</td>
                 <td style="${tdStyle}">${escapeHtml(item.name)}</td>
-                <td style="${tdStyle}">${toPersian(count)}</td>
+                <td style="${tdStyle}">${toPersian(count)} ${scale}</td>
                 <td style="${tdStyle}">${toPersian(unit.toLocaleString())}</td>
                 <td style="${tdStyle}">${toPersian(
               lineTotal.toLocaleString()
@@ -322,6 +324,8 @@ export async function exportFactorPdf(factor: Factor, db: SQLiteDatabase) {
   const brandImageUri = await getPngAssetAsDataUri(
     require("../assets/images/brand.png")
   );
+
+  console.log(items);
 
   const html = createTableHtml(
     items as Item[],

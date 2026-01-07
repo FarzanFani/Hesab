@@ -1,3 +1,4 @@
+import { useSQLiteContext } from "expo-sqlite";
 import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -12,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { DropdownOption, SearchableDropdown } from "./searchabe-dropdown";
 
 export type TimeScale = "hour" | "day";
 
@@ -25,6 +27,7 @@ export type Item = {
   total_price: string;
   explain: string;
   name: string;
+  scale: string;
 };
 
 type AddItemModalProps = {
@@ -45,6 +48,7 @@ export function AddItemModal({
   onClose,
   onSave,
 }: AddItemModalProps) {
+  const db = useSQLiteContext();
   const [basePrice, setBasePrice] = useState("");
   const [count, setCount] = useState("");
   const [time, setTime] = useState("");
@@ -55,11 +59,30 @@ export function AddItemModal({
   const [timeScalePrice, setTimeScalePrice] = useState("");
   const [name, setName] = useState("");
   const [nameHasError, setNameHasError] = useState(false);
+  const [scale, setScale] = useState<string | null>(null);
+  const [scaleOptions, setScaleOptions] = useState<DropdownOption<string>[]>(
+    []
+  );
 
   const timeScaleOptions: { label: string; value: TimeScale }[] = [
     { label: "Hour", value: "hour" },
     { label: "Day", value: "day" },
   ];
+
+  // Load scales from database
+  useEffect(() => {
+    const loadScales = async () => {
+      try {
+        const scales = await db.getAllAsync<{ label: string; value: string }>(
+          "SELECT label, value FROM scales"
+        );
+        setScaleOptions(scales);
+      } catch (error) {
+        console.error("Failed to load scales:", error);
+      }
+    };
+    loadScales();
+  }, [db]);
 
   useEffect(() => {
     if (item) {
@@ -71,10 +94,23 @@ export function AddItemModal({
       setExplain(item.explain);
       setTimeScalePrice(item.time_scale_price);
       setTotalPrice(item.total_price);
+      // Set scale value
+      const existingScale = scaleOptions.find(
+        (opt) => opt.value === item.scale || opt.label === item.scale
+      );
+      if (existingScale) {
+        setScale(existingScale.value);
+      } else {
+        setScale(null);
+      }
     }
-  }, [item]);
+  }, [item, scaleOptions]);
 
   const handleSave = () => {
+    const finalScale = scale
+      ? scaleOptions.find((opt) => opt.value === scale)?.label ?? ""
+      : "";
+
     const newItem: Item = {
       id: item?.id ?? Date.now().toString(),
       base_price: basePrice,
@@ -85,6 +121,7 @@ export function AddItemModal({
       time_scale_price: timeScalePrice,
       total_price: totalPrice,
       name: name,
+      scale: finalScale,
     };
 
     if (name === "") {
@@ -117,6 +154,7 @@ export function AddItemModal({
     setExplain("");
     setTimeScalePrice("");
     setNameHasError(false);
+    setScale(null);
   };
 
   const changeBasePrice = (basePrice: string) => {
@@ -167,7 +205,6 @@ export function AddItemModal({
               </TouchableOpacity>
             </View>
 
-            {/* Base Price and Count Row */}
             <View style={styles.inputGroup}>
               <Text
                 style={[styles.label, nameHasError && styles.nameInputError]}
@@ -206,6 +243,69 @@ export function AddItemModal({
                 />
               </View>
             </View>
+
+            <SearchableDropdown
+              options={scaleOptions}
+              value={scale}
+              onSelect={(value) => {
+                setScale(value);
+              }}
+              onCustomInput={async (customValue) => {
+                const newValue = customValue.toLowerCase().replace(/\s+/g, "_");
+                // Check if scale already exists
+                const exists = scaleOptions.some(
+                  (opt) => opt.label.toLowerCase() === customValue.toLowerCase()
+                );
+                if (!exists) {
+                  try {
+                    // Save new scale to database
+                    await db.runAsync(
+                      "INSERT OR IGNORE INTO scales (label, value) VALUES (?, ?)",
+                      customValue,
+                      newValue
+                    );
+                    // Add to local options
+                    setScaleOptions((prev) => [
+                      ...prev,
+                      { label: customValue, value: newValue },
+                    ]);
+                  } catch (error) {
+                    console.error("Failed to save scale:", error);
+                  }
+                }
+                // Select the new value
+                setScale(newValue);
+              }}
+              onClear={() => {
+                setScale(null);
+              }}
+              placeholder="Select Scale"
+              searchPlaceholder="Search..."
+              label="Scale"
+              allowCustom={true}
+              customInputLabel="Add new Scale:"
+              addButtonLabel="Add"
+              clearable={true}
+              renderValue={(option) => {
+                if (option) {
+                  return (
+                    <Text
+                      style={[
+                        styles.dropdownText,
+                        { textAlign: "right", writingDirection: "rtl" },
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+                  );
+                }
+                return (
+                  <Text style={[styles.dropdownText, { color: "#999" }]}>
+                    Select Scale
+                  </Text>
+                );
+              }}
+            />
 
             {/*time fields*/}
             <View style={styles.row}>

@@ -61,8 +61,8 @@ const updateFactorWithItems = async (
       for (const item of factor.items) {
         await tx.runAsync(
           `INSERT INTO factor_items
-           (factor_id, name, base_price, count, time, timescale, time_scale_price, explain)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           (factor_id, name, base_price, count, time, time_scale, time_scale_price, explain, scale)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           factor.id,
           item.name,
           item.base_price,
@@ -70,7 +70,8 @@ const updateFactorWithItems = async (
           item.time,
           item.time_scale,
           item.time_scale_price,
-          item.explain
+          item.explain,
+          item.scale
         );
       }
     });
@@ -100,8 +101,8 @@ const saveToDatabase = async (
       for (const item of factor.items) {
         await tx.runAsync(
           `INSERT INTO factor_items
-           (factor_id, name, base_price, count, time, timescale, time_scale_price, explain)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+           (factor_id, name, base_price, count, time, time_scale, time_scale_price, explain, scale)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           factorId,
           item.name,
           item.base_price,
@@ -109,7 +110,8 @@ const saveToDatabase = async (
           item.time,
           item.time_scale,
           item.time_scale_price,
-          item.explain
+          item.explain,
+          item.scale
         );
       }
     });
@@ -161,17 +163,13 @@ export default function FormPage() {
           setDate(factor.date);
           setTotalPrice(factor.total_price);
 
-          type DbItem = Omit<Item, "time_scale"> & {
-            timescale: Item["time_scale"];
-          };
-          const factorItems = await db.getAllAsync<DbItem>(
+          const factorItems = await db.getAllAsync<Item>(
             `SELECT * FROM factor_items WHERE factor_id = ?`,
             factorId
           );
 
           const itemsWithTotalPrice = factorItems.map((item) => ({
             ...item,
-            time_scale: item.timescale,
             total_price: String(
               Number((item.base_price || "0").replace(/_/g, "")) *
                 Number(item.count || "0") +

@@ -6,13 +6,17 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { SQLiteDatabase, useSQLiteContext } from "expo-sqlite";
 import { useCallback, useState } from "react";
 import {
+  Alert,
   FlatList,
+  Platform,
   StyleSheet,
   Text,
+  ToastAndroid,
   TouchableOpacity,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { resetDatabase } from "./_layout";
 import { Factor } from "./form";
 
 export async function getFactors(db: SQLiteDatabase): Promise<Factor[]> {
@@ -87,6 +91,40 @@ export default function HomeScreen() {
     }
   };
 
+  const handleResetDatabase = () => {
+    Alert.alert(
+      "Reset Database",
+      "Are you sure you want to delete all data? This cannot be undone!",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Reset",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await resetDatabase(db);
+              loadFactors();
+              if (Platform.OS === "android") {
+                ToastAndroid.show(
+                  "Database reset successfully",
+                  ToastAndroid.SHORT
+                );
+              }
+            } catch (error) {
+              console.error("Failed to reset database:", error);
+              if (Platform.OS === "android") {
+                ToastAndroid.show(
+                  "Failed to reset database",
+                  ToastAndroid.SHORT
+                );
+              }
+            }
+          },
+        },
+      ]
+    );
+  };
+
   useFocusEffect(loadFactors);
 
   return (
@@ -159,6 +197,15 @@ export default function HomeScreen() {
       <TouchableOpacity style={styles.fab} onPress={() => router.push("/form")}>
         <Text style={styles.fabText}>+</Text>
       </TouchableOpacity>
+
+      {/* <TouchableOpacity
+        style={styles.resetButton}
+        onPress={handleResetDatabase}
+      >
+        <Ionicons name="trash-bin-outline" size={20} color="#fff" />
+        <Text style={styles.resetButtonText}>Reset DB</Text>
+      </TouchableOpacity> */}
+
       <DeleteModal
         visible={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
@@ -271,5 +318,27 @@ const styles = StyleSheet.create({
     color: "#ffffff",
     fontWeight: "bold",
     marginBottom: 3,
+  },
+  resetButton: {
+    position: "absolute",
+    bottom: 50,
+    left: 30,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 28,
+    backgroundColor: "#FF3B30",
+    elevation: 8,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+  },
+  resetButtonText: {
+    fontSize: 14,
+    color: "#ffffff",
+    fontWeight: "600",
   },
 });
