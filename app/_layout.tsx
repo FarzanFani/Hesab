@@ -8,6 +8,7 @@ import { StatusBar } from "expo-status-bar";
 import "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { UpdateBanner } from "@/components/update-banner";
 import { useColorScheme } from "@/hooks/use-color-scheme";
 import { SQLiteProvider, type SQLiteDatabase } from "expo-sqlite";
 
@@ -86,6 +87,7 @@ export default function RootLayout() {
         <ThemeProvider
           value={colorScheme === "dark" ? DarkTheme : DefaultTheme}
         >
+          <UpdateBanner />
           <Stack>
             <Stack.Screen
               name="index"
